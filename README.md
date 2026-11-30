@@ -1,7 +1,7 @@
 # trout-data
 
-Daily snapshots of Connecticut DEEP's trout stocking layers. DEEP only publishes the most recent
-stocking date per site, so keeping a dated copy each day is what makes a stocking history possible.
+Daily snapshots of Connecticut DEEP's trout stocking layers. DEEP's stocking map
+shows only the most recent stocking date per site, so keeping a dated copy each day builds up a history.
 
 - `data/raw/YYYY-MM-DD/`: one pull per day (`streams.json`, `lakes.json`, `manifest.json`).
   The files are the ArcGIS query responses, unmodified apart from formatting. Geometry is not stored;
