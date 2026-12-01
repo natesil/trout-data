@@ -4,9 +4,13 @@ Writes data/raw/YYYY-MM-DD/{streams,lakes}.json plus manifest.json. The date is
 the America/New_York calendar date of the pull. Re-running on the same day
 replaces that day's folder, so the job is idempotent per day.
 
+Pulls only when DEEP has edited the data. Each layer's metadata reports
+editingInfo.dataLastEditDate; if every layer's value matches the newest
+manifest, the run exits without pulling. --force pulls regardless.
+
 A pull is validated before anything is written: if a layer returns zero
-features or fewer than the service's own count, the run fails and the existing
-data is left untouched.
+features or fewer than the service's own count, or DEEP edits a layer while it
+is being pulled, the run fails and the existing data is left untouched.
 
 Standard library only, so the GitHub Action needs no install step.
 """
@@ -95,6 +99,26 @@ def pull_layer(url: str, include_geometry: bool = False) -> dict:
     return result
 
 
+def last_edits() -> dict[str, str]:
+    """When DEEP last changed each layer's data, as UTC ISO timestamps."""
+    edits = {}
+    for name, url in LAYERS.items():
+        ms = get_json(url, {"f": "json"}).get("editingInfo", {}).get("dataLastEditDate")
+        if not ms:
+            raise RuntimeError(f"{url} metadata has no editingInfo.dataLastEditDate")
+        edits[name] = datetime.fromtimestamp(ms / 1000, timezone.utc).isoformat(timespec="seconds")
+    return edits
+
+
+def previous_edits(out: Path) -> dict[str, str]:
+    """Edit timestamps recorded by the newest snapshot ({} if none recorded them)."""
+    manifests = sorted(out.glob("*/manifest.json"))
+    if not manifests:
+        return {}
+    layers = json.loads(manifests[-1].read_text(encoding="utf-8")).get("layers", {})
+    return {name: info["data_last_edit"] for name, info in layers.items() if "data_last_edit" in info}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=Path, default=ROOT / "data" / "raw", help="raw snapshot root")
@@ -103,7 +127,14 @@ def main() -> int:
         action="store_true",
         help="also store feature shapes (WGS84); about 15x larger per pull",
     )
+    parser.add_argument("--force", action="store_true", help="pull even if DEEP has not edited the data")
     args = parser.parse_args()
+
+    edits = last_edits()
+    print("DEEP last edited: " + ", ".join(f"{n} {t}" for n, t in edits.items()))
+    if not args.force and edits == previous_edits(args.out):
+        print("No edits since the last snapshot; nothing to pull.")
+        return 0
 
     fetched_at = datetime.now(timezone.utc)
     day = fetched_at.astimezone(ZoneInfo("America/New_York")).date().isoformat()
@@ -124,10 +155,16 @@ def main() -> int:
             (staging / f"{name}.json").write_text(text, encoding="utf-8")
             manifest["layers"][name] = {
                 "source": url,
+                "data_last_edit": edits[name],
                 "features": len(data["features"]),
                 "sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
             }
             print(f"  {len(data['features'])} features")
+
+        # DEEP replaces whole layers when it publishes. If that happened mid-pull,
+        # the rows may mix old and new data, so keep nothing and let the next run retry.
+        if last_edits() != edits:
+            raise RuntimeError("DEEP edited a layer during the pull; not saving a possibly mixed snapshot")
         (staging / "manifest.json").write_text(json.dumps(manifest, indent=1) + "\n", encoding="utf-8")
 
         # Only replace the day's folder once every layer pulled and validated.

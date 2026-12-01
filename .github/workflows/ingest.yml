@@ -1,11 +1,16 @@
-name: Daily ingest
+name: Ingest
 
 on:
   schedule:
-    # 22:23 UTC = 5:23pm EST / 6:23pm EDT, after DEEP's daytime updates. Off the top of
-    # the hour: GitHub delays or drops scheduled runs most often at :00.
-    - cron: "23 22 * * *"
+    # Hourly check of DEEP's edit timestamps; the script only pulls when they change.
+    # Off the top of the hour: GitHub delays or drops scheduled runs most often at :00.
+    - cron: "23 * * * *"
   workflow_dispatch:
+    inputs:
+      force:
+        description: "Pull even if DEEP has not edited the data"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -26,7 +31,7 @@ jobs:
           python-version: "3.12"
 
       - name: Pull CT DEEP layers
-        run: python scripts/ingest.py
+        run: python scripts/ingest.py ${{ inputs.force && '--force' || '' }}
 
       - name: Commit snapshot
         run: |
