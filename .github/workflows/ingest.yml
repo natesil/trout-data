@@ -2,7 +2,7 @@ name: Ingest
 
 on:
   schedule:
-    # Hourly check of DEEP's edit timestamps; the script only pulls when they change.
+    # Hourly check of DEEP's map edit timestamps and stocking report; each is saved only when it changes.
     # Off the top of the hour: GitHub delays or drops scheduled runs most often at :00.
     - cron: "23 * * * *"
   workflow_dispatch:
@@ -33,7 +33,14 @@ jobs:
       - name: Pull CT DEEP layers
         run: python scripts/ingest.py ${{ inputs.force && '--force' || '' }}
 
+      - name: Pull DEEP stocking report PDF
+        # Runs even if the map pull failed: the PDF is overwritten in place, so a missed day is lost.
+        if: ${{ !cancelled() }}
+        run: python scripts/ingest_report.py
+
       - name: Commit snapshot
+        # Commit whatever was saved; a failed step above still fails the job.
+        if: ${{ !cancelled() }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
