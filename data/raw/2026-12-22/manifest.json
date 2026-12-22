@@ -1,0 +1,19 @@
+{
+ "date": "2026-12-22",
+ "fetched_at": "2026-12-22T16:57:28+00:00",
+ "geometry": false,
+ "layers": {
+  "streams": {
+   "source": "https://services1.arcgis.com/FjPcSmEFuDYlIdKC/arcgis/rest/services/Connecticut_Stocked_Streams/FeatureServer/0",
+   "data_last_edit": "2026-12-22T14:50:54+00:00",
+   "features": 232,
+   "sha256": "04f7e0be831c89b5b6e1974d8e2da4fdd55b7be7db135c53b3d505e0745f39d8"
+  },
+  "lakes": {
+   "source": "https://services1.arcgis.com/FjPcSmEFuDYlIdKC/arcgis/rest/services/Connecticut_Stocked_Lakes/FeatureServer/0",
+   "data_last_edit": "2026-12-22T14:51:04+00:00",
+   "features": 111,
+   "sha256": "f64d249d8876eacddb676f5df32580657a3ba01dca25122805f7bbe8fa724a5d"
+  }
+ }
+}
